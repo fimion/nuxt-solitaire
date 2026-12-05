@@ -1,43 +1,36 @@
-[![Netlify Status](https://api.netlify.com/api/v1/badges/4e77986a-0eff-4906-965e-6fcc1f663bd7/deploy-status)](https://app.netlify.com/sites/vue-solitaire/deploys)
-# vue-solitaire
+[![Netlify Status](https://api.netlify.com/api/v1/badges/44a46847-4408-4ea0-a51f-c088adfee4d1/deploy-status)](https://app.netlify.com/sites/nuxt-solitaire/deploys)
+# nuxt-solitaire
 
-This project is a way of demonstrating several concepts in a real world use case.
+Ad-free offline-capable Solitaire PWA built with **Nuxt 4 Layers** (`ssr: false` + `@vite-pwa/nuxt`), migrated from [vue-solitaire](https://github.com/fimion/vue-solitaire).
 
-Also, I wanted a solitaire app without ads.
+Live site: [nuxt-solitaire.netlify.app](https://nuxt-solitaire.netlify.app)
 
-You can find the currently released version at:
+## Architecture
 
-[vue-solitaire.netlify.app](https://vue-solitaire.netlify.app)
+Each solitaire variant lives in its own Nuxt 4 layer under `layers/` and extends the shared `base-game` layer:
 
-## Special Thanks
+- **`layers/base-game/`** — Shared card components (`PlayingCard`, `CardStack`, `CardHolder`, `VerticalSpread`, `BaseModal`, `BaseSvg`, `DefaultCardFaces`, `NewGameButton`, `WinningConfetti`), base `Card`/`EmptyCard`, `BaseSelection`, `BaseAction`/`ClearSelectionAction`, SplitMix64 seeded shuffle utilities, constants, and base table CSS variables.
+- **`layers/klondike/`** — Classic Klondike Solitaire extending `base-game` with Klondike-specific `Action`/`Selection` subclasses, namespaced Pinia stores (`klondike-*`), components, and the `/klondike/` subfolder page (`app/pages/klondike/index.vue`).
+- **`app/`** — Root Nuxt 4 shell rendering the game list at `/` and shared layout (automatically populated via `app.config.ts` `solitaireGames`).
 
-### Netlify
+### Adding a New Game Layer
 
-Thanks to Netlify for hosting my very small PWA for free!
+1. Create `layers/<game-name>/nuxt.config.ts` extending `../base-game`.
+2. Register metadata in `layers/<game-name>/app/app.config.ts` under `solitaireGames.<game-name>` with `route: "/<game-name>"`.
+3. Extend `BaseSelection` and `BaseAction` for your game rules, create namespaced Pinia stores (`<game-name>-*`), and add `layers/<game-name>/app/pages/<game-name>/index.vue`.
 
-### BrowserStack
-[![BrowserStack.com](docs/browserstack-logo-600x315.png)](https://browserstack.com)
+## Development
 
-Thank you to Browser Stack for helping out! I do not currently own a mac or iOS devices i can test with, So i am using browser stack for any testing on those systems.
-
-
-
-## Project setup
-```
+```bash
 npm install
+npm run dev
 ```
 
-### Compiles and hot-reloads for development
-```
-npm run serve
-```
+### Build, Typecheck, Lint, and Test
 
-### Compiles and minifies for production
-```
+```bash
 npm run build
-```
-
-### Lints and fixes files
-```
-npm run lint:fix
+npm run typecheck
+npm run lint
+npm run test:run
 ```
