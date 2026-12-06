@@ -85,10 +85,4 @@ onMounted(() => {
   grid-column: 1 / span 7;
   grid-row-start: 2;
 }
-
-@media screen and (min-width: 768px) {
-  .klondike-board {
-    grid-template-rows: 150px 1fr;
-  }
-}
 </style>

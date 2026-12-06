@@ -168,8 +168,10 @@ const color = computed<"red" | "black">(() =>
 .card {
   border: var(--color-card-border) solid 3px;
   border-radius: 0.5rem;
-  max-width: 100px;
+  width: 100%;
+  max-width: var(--card-max-width);
   max-height: var(--card-height);
+  aspect-ratio: 2 / 3;
   cursor: pointer;
   display: flex;
   justify-content: center;
@@ -183,12 +185,6 @@ const color = computed<"red" | "black">(() =>
     box-shadow 0.2s ease,
     filter 0.2s ease,
     border-color 0.2s ease;
-}
-
-@media screen and (min-width: 768px) {
-  .card {
-    max-height: 150px;
-  }
 }
 
 .card[disabled] {

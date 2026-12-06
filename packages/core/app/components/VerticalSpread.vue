@@ -60,12 +60,6 @@ onBeforeUnmount(() => {
   grid-auto-rows: calc(var(--card-height) / 8);
 }
 
-@media screen and (min-width: 768px) {
-  .vertical-spread {
-    grid-auto-rows: 19px;
-  }
-}
-
 .vertical-spread :deep(> *) {
   grid-column: 1;
   grid-row-start: span 1;
