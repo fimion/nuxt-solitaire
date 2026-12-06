@@ -5,6 +5,7 @@ export default defineVitestConfig({
     environment: "nuxt",
     environmentOptions: {
       nuxt: {
+        rootDir: "./apps/app",
         domEnvironment: "happy-dom",
       },
     },

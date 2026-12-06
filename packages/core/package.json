@@ -1,0 +1,17 @@
+{
+  "name": "@nuxt-solitaire/core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./nuxt.config.ts",
+  "dependencies": {
+    "@vueuse/core": "^14.3.0",
+    "confetti-js": "^0.0.18",
+    "lodash-es": "^4.18.1",
+    "vue": "^3.5.47"
+  },
+  "devDependencies": {
+    "@types/lodash-es": "^4.17.12",
+    "nuxt": "^4.7.1"
+  }
+}
