@@ -3,7 +3,11 @@ import { mountSuspended } from "@nuxt/test-utils/runtime";
 import { createPinia, setActivePinia } from "pinia";
 import KlondikeHeaderArea from "./HeaderArea.vue";
 import { useKlondikeDeckStore } from "../../stores/deck";
+import { useKlondikeFlopStore } from "../../stores/flop";
+import { useKlondikeGameStore } from "../../stores/game";
 import { useKlondikePlayStore } from "../../stores/play";
+import { KlondikeCardFlopAction } from "../../utils/actions";
+import { KlondikeDeckSelection } from "../../utils/selections";
 
 describe("KlondikeHeaderArea integration", () => {
   beforeEach(() => {
@@ -121,6 +125,52 @@ describe("KlondikeHeaderArea integration", () => {
         expect.stringContaining("seed=314159"),
       );
       expect(copyBtn!.text().trim()).toBe("Copied!");
+    });
+
+    wrapper.unmount();
+  });
+
+  it("enables the Undo button after a move and undoes via click or Ctrl/Cmd+Z", async () => {
+    const wrapper = await mountSuspended(KlondikeHeaderArea);
+    const deckStore = useKlondikeDeckStore();
+    const flopStore = useKlondikeFlopStore();
+    const gameStore = useKlondikeGameStore();
+
+    await gameStore.newGame(98765n);
+    const initialDeckCount = deckStore.cards.length;
+
+    const undoBtn = wrapper
+      .findAll("button")
+      .find((b) => b.text().trim() === "Undo");
+    expect(undoBtn).toBeDefined();
+    expect(undoBtn!.attributes("disabled")).toBeDefined();
+
+    // Perform two draws
+    gameStore.selectCards(new KlondikeDeckSelection(deckStore.nextFlop));
+    await gameStore.moveCards(new KlondikeCardFlopAction());
+    gameStore.selectCards(new KlondikeDeckSelection(deckStore.nextFlop));
+    await gameStore.moveCards(new KlondikeCardFlopAction());
+
+    await vi.waitFor(() => {
+      expect(undoBtn!.attributes("disabled")).toBeUndefined();
+    });
+
+    // Undo #1 via button click
+    await undoBtn!.trigger("click");
+    await vi.waitFor(() => {
+      expect(deckStore.cards.length).toBe(
+        initialDeckCount - deckStore.cardsDrawn,
+      );
+    });
+
+    // Undo #2 via Ctrl+Z shortcut
+    window.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "z", ctrlKey: true, bubbles: true }),
+    );
+    await vi.waitFor(() => {
+      expect(deckStore.cards.length).toBe(initialDeckCount);
+      expect(flopStore.flop).toHaveLength(0);
+      expect(undoBtn!.attributes("disabled")).toBeDefined();
     });
 
     wrapper.unmount();
