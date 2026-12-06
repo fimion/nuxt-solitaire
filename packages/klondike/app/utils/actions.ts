@@ -24,8 +24,11 @@ export class KlondikeDeckResetAction extends BaseAction {
 }
 
 export class KlondikePlayStackAction extends BaseAction {
+  readonly stack: number;
+
   constructor(stack: number, target: Card | EmptyCard | null) {
     super((cards) => useKlondikePlayStore().concatCards(stack, cards));
+    this.stack = stack;
     this.target = target;
   }
 

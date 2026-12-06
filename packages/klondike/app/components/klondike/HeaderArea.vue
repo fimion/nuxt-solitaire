@@ -7,9 +7,11 @@ import {
 } from "#layers/core/app/utils/shuffle";
 import { useKlondikeDeckStore } from "../../stores/deck";
 import { useKlondikeGameStore } from "../../stores/game";
+import { useKlondikeHistoryStore } from "../../stores/history";
 
 const deckStore = useKlondikeDeckStore();
 const gameStore = useKlondikeGameStore();
+const historyStore = useKlondikeHistoryStore();
 
 const currentSeed = computed(() => deckStore.seed ?? undefined);
 const shareUrl = computed(() =>
@@ -49,6 +51,10 @@ function startNewGame(seed?: Seed) {
 function startInvitedGame(seed?: Seed) {
   clearSeedFromUrl();
   gameStore.newGame(seed);
+}
+
+function undoLastMove() {
+  gameStore.undo();
 }
 
 const cardsDrawn = ref(deckStore.cardsDrawn);
@@ -137,6 +143,8 @@ watch(cardsDrawn, (value, oldValue) => {
           </div>
         </form>
       </BaseModal>
+
+      <UndoButton :disabled="!historyStore.canUndo" @undo="undoLastMove" />
 
       <BaseModal
         v-if="invitedSeed !== null"

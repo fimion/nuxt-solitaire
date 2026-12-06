@@ -6,6 +6,10 @@ import type { Seed } from "#layers/core/app/utils/shuffle";
 import { useKlondikeDeckStore } from "./deck";
 import { useKlondikeFlopStore } from "./flop";
 import { useKlondikeFinalStore } from "./final";
+import {
+  captureKlondikeUndoCommand,
+  useKlondikeHistoryStore,
+} from "./history";
 import { useKlondikePlayStore } from "./play";
 
 export const useKlondikeGameStore = defineStore("klondike-game", {
@@ -27,15 +31,26 @@ export const useKlondikeGameStore = defineStore("klondike-game", {
     async moveCards(action: BaseAction) {
       if (this.currentSelection) {
         if (action.validate(this.currentSelection)) {
+          const undoCommand = captureKlondikeUndoCommand(
+            this.currentSelection,
+            action,
+          );
           if (action.action) {
             await action.action(this.currentSelection.cards);
           }
           if (this.currentSelection?.cleanUp) {
             await this.currentSelection.cleanUp(this.currentSelection.cards);
           }
+          if (undoCommand) {
+            useKlondikeHistoryStore().push(undoCommand);
+          }
         }
         this.currentSelection = null;
       }
+    },
+    async undo(): Promise<boolean> {
+      this.currentSelection = null;
+      return useKlondikeHistoryStore().undo();
     },
     async newGame(seed?: Seed) {
       this.currentSelection = null;
@@ -43,7 +58,9 @@ export const useKlondikeGameStore = defineStore("klondike-game", {
       const flopStore = useKlondikeFlopStore();
       const finalStore = useKlondikeFinalStore();
       const playStore = useKlondikePlayStore();
+      const historyStore = useKlondikeHistoryStore();
 
+      historyStore.clear();
       finalStore.newGame();
       playStore.newGame();
       flopStore.newGame();

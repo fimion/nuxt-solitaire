@@ -38,6 +38,33 @@ export const useKlondikePlayStore = defineStore("klondike-play", {
         }
       }
     },
+    willFlipOnSplice(stackIndex: number, cards: Card[]): boolean {
+      const stack = this.stacks[stackIndex];
+      const firstCard = cards[0];
+      if (!stack || !firstCard) return false;
+      const index = stack.findIndex((c) => c.card === firstCard.card);
+      if (index <= 0) return false;
+      const exposedCard = stack[index - 1];
+      return Boolean(exposedCard && !exposedCard.faceUp);
+    },
+    popCards(stackIndex: number, count: number): Card[] {
+      const stack = this.stacks[stackIndex];
+      if (!stack || count <= 0) return [];
+      const splitIndex = Math.max(0, stack.length - count);
+      const removed = stack.slice(splitIndex);
+      this.stacks[stackIndex] = stack.slice(0, splitIndex);
+      return removed;
+    },
+    restoreCards(stackIndex: number, cards: Card[], unflipTopCard: boolean) {
+      const current = this.stacks[stackIndex] ?? [];
+      if (unflipTopCard && current.length > 0) {
+        const top = current[current.length - 1];
+        if (top) {
+          top.faceUp = false;
+        }
+      }
+      this.stacks[stackIndex] = current.concat(cards);
+    },
     async initPlayArea() {
       const deckStore = useKlondikeDeckStore();
 

@@ -37,6 +37,9 @@ export const useKlondikeFinalStore = defineStore("klondike-final", {
     popCard(suit: CardSuit) {
       this.stacks[suit].pop();
     },
+    takeTopCard(suit: CardSuit): Card | undefined {
+      return this.stacks[suit].pop();
+    },
     newGame() {
       CARD_SUITS.forEach((suit) => {
         this.stacks[suit] = [];

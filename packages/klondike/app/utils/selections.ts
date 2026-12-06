@@ -28,15 +28,21 @@ export class KlondikeFlopSelection extends BaseSelection {
 }
 
 export class KlondikePlaySelection extends BaseSelection {
+  readonly stack: number;
+
   constructor(stack: number, cards: Card[]) {
     super(cards);
+    this.stack = stack;
     this.cleanUp = (c) => useKlondikePlayStore().spliceCards(stack, c);
   }
 }
 
 export class KlondikeFinalSelection extends BaseSelection {
+  readonly suit: CardSuit;
+
   constructor(suit: CardSuit, card: Card) {
     super([card]);
+    this.suit = suit;
     this.cleanUp = () => useKlondikeFinalStore().popCard(suit);
   }
 }
