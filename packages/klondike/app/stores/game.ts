@@ -7,10 +7,12 @@ import { useKlondikeDeckStore } from "./deck";
 import { useKlondikeFlopStore } from "./flop";
 import { useKlondikeFinalStore } from "./final";
 import {
+  calculateKlondikeMovePoints,
   captureKlondikeUndoCommand,
   useKlondikeHistoryStore,
 } from "./history";
 import { useKlondikePlayStore } from "./play";
+import { useKlondikeScoreStore, type KlondikeScoringMode } from "./score";
 
 export const useKlondikeGameStore = defineStore("klondike-game", {
   state: () => ({
@@ -42,6 +44,14 @@ export const useKlondikeGameStore = defineStore("klondike-game", {
             await this.currentSelection.cleanUp(this.currentSelection.cards);
           }
           if (undoCommand) {
+            const scoreStore = useKlondikeScoreStore();
+            const points = calculateKlondikeMovePoints(
+              undoCommand,
+              scoreStore.mode,
+            );
+            undoCommand.scoreDelta = scoreStore.applyDelta(points, {
+              countMove: true,
+            });
             useKlondikeHistoryStore().push(undoCommand);
           }
         }
@@ -59,8 +69,10 @@ export const useKlondikeGameStore = defineStore("klondike-game", {
       const finalStore = useKlondikeFinalStore();
       const playStore = useKlondikePlayStore();
       const historyStore = useKlondikeHistoryStore();
+      const scoreStore = useKlondikeScoreStore();
 
       historyStore.clear();
+      scoreStore.reset();
       finalStore.newGame();
       playStore.newGame();
       flopStore.newGame();
@@ -91,6 +103,11 @@ export const useKlondikeGameStore = defineStore("klondike-game", {
     setCardsDrawn(value: number) {
       const deckStore = useKlondikeDeckStore();
       deckStore.cardsDrawn = value;
+      return this.newGame();
+    },
+    setScoringMode(mode: KlondikeScoringMode) {
+      const scoreStore = useKlondikeScoreStore();
+      scoreStore.setMode(mode);
       return this.newGame();
     },
   },
