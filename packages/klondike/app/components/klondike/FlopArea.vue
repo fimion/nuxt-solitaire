@@ -6,6 +6,7 @@ import {
   ClearSelectionAction,
   type BaseAction,
 } from "#layers/core/app/utils/actions";
+import { startCardDrag } from "#layers/core/app/utils/dnd";
 import type { BaseSelection } from "#layers/core/app/utils/selections";
 import { useKlondikeFlopStore } from "../../stores/flop";
 import { useKlondikeFinalStore } from "../../stores/final";
@@ -62,6 +63,19 @@ function dblClickHandler(card: Card) {
 function isSelected(card: Card) {
   return checkIsSelected(card);
 }
+
+function dragStartHandler(event: DragEvent, card: Card) {
+  if (!isTopCard(card)) {
+    event.preventDefault();
+    return;
+  }
+  selectCards(new KlondikeFlopSelection(card));
+  startCardDrag(event, card.card);
+}
+
+function dragEndHandler() {
+  gameStore.selectCards(null);
+}
 </script>
 
 <template>
@@ -71,8 +85,11 @@ function isSelected(card: Card) {
       :key="topCard.card"
       :card="topCard"
       :is-selected="isSelected(topCard)"
+      draggable
       @dblclick="dblClickHandler(topCard)"
       @click="clickHandler(topCard)"
+      @dragstart="dragStartHandler($event, topCard)"
+      @dragend="dragEndHandler"
     />
   </CardStack>
   <div v-else class="card-flop">
@@ -80,10 +97,13 @@ function isSelected(card: Card) {
       v-for="card in flop"
       :key="card.card"
       :disabled="!isTopCard(card)"
+      :draggable="isTopCard(card)"
       :card="card"
       :is-selected="isSelected(card)"
       @dblclick="dblClickHandler(card)"
       @click="clickHandler(card)"
+      @dragstart="dragStartHandler($event, card)"
+      @dragend="dragEndHandler"
     />
   </div>
 </template>

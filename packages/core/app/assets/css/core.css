@@ -8,6 +8,7 @@
   --color-card-border: var(--color-black);
   --color-selected: rgba(100, 100, 255, 0.25);
   --color-selected-border: rgb(0, 0, 75);
+  --drop-target-outline: 3px dashed var(--color-focus);
   --color-btn: #ccc;
   --color-btn-border: #bbb;
   --hud-bg: rgba(0, 0, 0, 0.55);
@@ -75,4 +76,10 @@ body {
   clip-path: inset(50%);
   white-space: nowrap;
   border: 0;
+}
+
+.drop-target {
+  outline: var(--drop-target-outline);
+  outline-offset: 2px;
+  border-radius: var(--card-border-radius);
 }

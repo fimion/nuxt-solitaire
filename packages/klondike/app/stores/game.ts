@@ -31,17 +31,15 @@ export const useKlondikeGameStore = defineStore("klondike-game", {
       this.currentSelection = selection;
     },
     async moveCards(action: BaseAction) {
-      if (this.currentSelection) {
-        if (action.validate(this.currentSelection)) {
-          const undoCommand = captureKlondikeUndoCommand(
-            this.currentSelection,
-            action,
-          );
+      const selection = this.currentSelection;
+      if (selection) {
+        if (action.validate(selection)) {
+          const undoCommand = captureKlondikeUndoCommand(selection, action);
           if (action.action) {
-            await action.action(this.currentSelection.cards);
+            await action.action(selection.cards);
           }
-          if (this.currentSelection?.cleanUp) {
-            await this.currentSelection.cleanUp(this.currentSelection.cards);
+          if (selection.cleanUp) {
+            await selection.cleanUp(selection.cards);
           }
           if (undoCommand) {
             const scoreStore = useKlondikeScoreStore();

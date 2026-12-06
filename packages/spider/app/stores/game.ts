@@ -146,28 +146,29 @@ export const useSpiderGameStore = defineStore("spider-game", {
 
     async moveCards(action: BaseAction) {
       this.dealBlockedMessage = null;
-      if (!this.currentSelection) {
+      const selection = this.currentSelection;
+      if (!selection) {
         return;
       }
 
       if (
         action instanceof SpiderPlayStackAction &&
-        action.validate(this.currentSelection)
+        action.validate(selection)
       ) {
         const playStore = useSpiderPlayStore();
         const scoreStore = useSpiderScoreStore();
         const historyStore = useSpiderHistoryStore();
 
-        const fromStack = this.currentSelection.stack;
+        const fromStack = selection.stack;
         const toStack = action.stack;
-        const cards = this.currentSelection.cards;
+        const cards = selection.cards;
         const flippedCard = playStore.willFlipOnSplice(fromStack, cards);
 
         if (action.action) {
           await action.action(cards);
         }
-        if (this.currentSelection.cleanUp) {
-          await this.currentSelection.cleanUp(cards);
+        if (selection.cleanUp) {
+          await selection.cleanUp(cards);
         }
 
         const scoreDelta = scoreStore.applyDelta(
