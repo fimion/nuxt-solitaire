@@ -17,12 +17,12 @@ defineOptions({
 <style scoped>
 .card-holder {
   font-size: 2.5rem;
-  border: var(--color-white) solid 3px;
-  border-radius: 0.5rem;
+  border: var(--color-white) solid var(--card-border-width);
+  border-radius: var(--card-border-radius);
   width: 100%;
   max-width: var(--card-max-width);
   max-height: var(--card-height);
-  aspect-ratio: 2 / 3;
+  aspect-ratio: var(--card-aspect-ratio);
   height: 100%;
   display: flex;
   justify-content: center;

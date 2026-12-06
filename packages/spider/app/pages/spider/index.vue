@@ -63,7 +63,7 @@ onMounted(() => {
         var(--board-columns)
     )
   );
-  --card-height: calc(var(--card-width) * 1.5);
+  --card-height: calc(var(--card-width) * var(--card-height-ratio));
   display: flex;
   flex-flow: column nowrap;
   align-items: center;
@@ -80,8 +80,8 @@ onMounted(() => {
 .deal-notice {
   margin: 0.25rem 0.75rem;
   padding: 0.4rem 0.75rem;
-  border-radius: 6px;
-  background-color: rgba(0, 0, 0, 0.65);
+  border-radius: var(--hud-radius);
+  background-color: var(--hud-bg);
   color: var(--color-white);
   font-size: 0.85rem;
   text-align: center;

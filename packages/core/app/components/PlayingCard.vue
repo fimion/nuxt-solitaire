@@ -166,12 +166,12 @@ const color = computed<"red" | "black">(() =>
 
 <style scoped>
 .card {
-  border: var(--color-card-border) solid 3px;
-  border-radius: 0.5rem;
+  border: var(--color-card-border) solid var(--card-border-width);
+  border-radius: var(--card-border-radius);
   width: 100%;
   max-width: var(--card-max-width);
   max-height: var(--card-height);
-  aspect-ratio: 2 / 3;
+  aspect-ratio: var(--card-aspect-ratio);
   cursor: pointer;
   display: flex;
   justify-content: center;
