@@ -23,10 +23,4 @@ defineOptions({
   width: 100%;
   max-height: var(--card-height);
 }
-
-@media screen and (min-width: 768px) {
-  .card-stack > * {
-    max-height: 150px;
-  }
-}
 </style>

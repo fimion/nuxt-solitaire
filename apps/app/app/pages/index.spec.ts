@@ -15,6 +15,10 @@ describe("Root game list page", () => {
     expect(klondikeLink).toBeDefined();
     expect(klondikeLink!.attributes("href")).toBe("/klondike");
 
+    const spiderLink = links.find((link) => link.text().includes("Spider"));
+    expect(spiderLink).toBeDefined();
+    expect(spiderLink!.attributes("href")).toBe("/spider");
+
     wrapper.unmount();
   });
 });

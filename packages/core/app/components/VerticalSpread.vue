@@ -57,13 +57,7 @@ onBeforeUnmount(() => {
 <style scoped>
 .vertical-spread {
   display: grid;
-  grid-auto-rows: calc(var(--card-height) / 8);
-}
-
-@media screen and (min-width: 768px) {
-  .vertical-spread {
-    grid-auto-rows: 19px;
-  }
+  grid-auto-rows: calc(var(--card-height) / var(--card-spread-steps));
 }
 
 .vertical-spread :deep(> *) {
