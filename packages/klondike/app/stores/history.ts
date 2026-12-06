@@ -25,6 +25,12 @@ import { useKlondikeDeckStore } from "./deck";
 import { useKlondikeFinalStore } from "./final";
 import { useKlondikeFlopStore } from "./flop";
 import { useKlondikePlayStore } from "./play";
+import {
+  KLONDIKE_CLASSIC_SCORE_RULES,
+  KLONDIKE_VEGAS_SCORE_RULES,
+  useKlondikeScoreStore,
+  type KlondikeScoringMode,
+} from "./score";
 
 export type KlondikeCardSource =
   | { zone: "flop"; fromFlopArray: boolean }
@@ -38,23 +44,78 @@ export type KlondikeCardTarget =
 export interface KlondikeDeckToFlopCommand extends UndoCommand<"deck-to-flop"> {
   count: number;
   previousFlopCount: number;
+  scoreDelta?: number;
 }
 
 export interface KlondikeDeckResetCommand extends UndoCommand<"deck-reset"> {
   count: number;
   previousFlopCount: number;
+  scoreDelta?: number;
 }
 
 export interface KlondikeMoveCardsCommand extends UndoCommand<"move-cards"> {
   from: KlondikeCardSource;
   to: KlondikeCardTarget;
   count: number;
+  scoreDelta?: number;
 }
 
 export type KlondikeUndoCommand =
   | KlondikeDeckToFlopCommand
   | KlondikeDeckResetCommand
   | KlondikeMoveCardsCommand;
+
+/**
+ * Calculates the raw Klondike point delta for a move command under the given scoring mode.
+ */
+export function calculateKlondikeMovePoints(
+  command: KlondikeUndoCommand,
+  mode: KlondikeScoringMode = "classic",
+): number {
+  if (mode === "none") {
+    return 0;
+  }
+
+  if (mode === "vegas") {
+    if (command.type !== "move-cards") {
+      return 0;
+    }
+    if (command.from.zone === "flop" && command.to.zone === "final") {
+      return KLONDIKE_VEGAS_SCORE_RULES.flopToFinal;
+    }
+    if (command.from.zone === "play" && command.to.zone === "final") {
+      return KLONDIKE_VEGAS_SCORE_RULES.playToFinal;
+    }
+    if (command.from.zone === "final" && command.to.zone === "play") {
+      return KLONDIKE_VEGAS_SCORE_RULES.finalToPlay;
+    }
+    return 0;
+  }
+
+  if (command.type === "deck-to-flop") {
+    return 0;
+  }
+  if (command.type === "deck-reset") {
+    return KLONDIKE_CLASSIC_SCORE_RULES.deckReset;
+  }
+
+  let points = 0;
+  if (command.from.zone === "flop" && command.to.zone === "play") {
+    points += KLONDIKE_CLASSIC_SCORE_RULES.flopToPlay;
+  } else if (command.from.zone === "flop" && command.to.zone === "final") {
+    points += KLONDIKE_CLASSIC_SCORE_RULES.flopToFinal;
+  } else if (command.from.zone === "play" && command.to.zone === "final") {
+    points += KLONDIKE_CLASSIC_SCORE_RULES.playToFinal;
+  } else if (command.from.zone === "final" && command.to.zone === "play") {
+    points += KLONDIKE_CLASSIC_SCORE_RULES.finalToPlay;
+  }
+
+  if (command.from.zone === "play" && command.from.flippedCard) {
+    points += KLONDIKE_CLASSIC_SCORE_RULES.turnOverPlayCard;
+  }
+
+  return points;
+}
 
 /**
  * Captures the minimal serializable delta for a validated Klondike move
@@ -138,21 +199,23 @@ export function captureKlondikeUndoCommand(
 }
 
 const klondikeUndoHandlers: UndoHandlers<KlondikeUndoCommand> = {
-  "deck-to-flop": ({ count, previousFlopCount }) => {
+  "deck-to-flop": ({ count, previousFlopCount, scoreDelta }) => {
     const deckStore = useKlondikeDeckStore();
     const flopStore = useKlondikeFlopStore();
     const restored = flopStore.undoFlop(count, previousFlopCount);
     deckStore.pushCardsFaceDown(restored);
+    useKlondikeScoreStore().revertDelta(scoreDelta ?? 0, { countMove: true });
   },
 
-  "deck-reset": ({ count, previousFlopCount }) => {
+  "deck-reset": ({ count, previousFlopCount, scoreDelta }) => {
     const deckStore = useKlondikeDeckStore();
     const flopStore = useKlondikeFlopStore();
     const restored = deckStore.spliceFromEnd(count);
     flopStore.restoreFromDeckReset(restored, previousFlopCount);
+    useKlondikeScoreStore().revertDelta(scoreDelta ?? 0, { countMove: true });
   },
 
-  "move-cards": ({ from, to, count }) => {
+  "move-cards": ({ from, to, count, scoreDelta }) => {
     const playStore = useKlondikePlayStore();
     const finalStore = useKlondikeFinalStore();
     const flopStore = useKlondikeFlopStore();
@@ -184,6 +247,8 @@ const klondikeUndoHandlers: UndoHandlers<KlondikeUndoCommand> = {
         finalStore.pushCard(from.suit, card);
       }
     }
+
+    useKlondikeScoreStore().revertDelta(scoreDelta ?? 0, { countMove: true });
   },
 };
 

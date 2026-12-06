@@ -8,10 +8,15 @@ import {
 import { useKlondikeDeckStore } from "../../stores/deck";
 import { useKlondikeGameStore } from "../../stores/game";
 import { useKlondikeHistoryStore } from "../../stores/history";
+import {
+  useKlondikeScoreStore,
+  type KlondikeScoringMode,
+} from "../../stores/score";
 
 const deckStore = useKlondikeDeckStore();
 const gameStore = useKlondikeGameStore();
 const historyStore = useKlondikeHistoryStore();
+const scoreStore = useKlondikeScoreStore();
 
 const currentSeed = computed(() => deckStore.seed ?? undefined);
 const shareUrl = computed(() =>
@@ -58,11 +63,19 @@ function undoLastMove() {
 }
 
 const cardsDrawn = ref(deckStore.cardsDrawn);
+const scoringMode = ref<KlondikeScoringMode>(scoreStore.mode);
 
 watch(
   () => deckStore.cardsDrawn,
   (value) => {
     cardsDrawn.value = value;
+  },
+);
+
+watch(
+  () => scoreStore.mode,
+  (value) => {
+    scoringMode.value = value;
   },
 );
 
@@ -77,6 +90,25 @@ watch(cardsDrawn, (value, oldValue) => {
       gameStore.setCardsDrawn(value);
     } else {
       cardsDrawn.value = deckStore.cardsDrawn;
+    }
+  }
+});
+
+const SCORING_MODE_LABELS: Record<KlondikeScoringMode, string> = {
+  none: "None",
+  classic: "Classic",
+  vegas: "Vegas",
+};
+
+watch(scoringMode, (value, oldValue) => {
+  if (value !== scoreStore.mode) {
+    const confirmed = globalThis.confirm(
+      `Changing scoring from ${SCORING_MODE_LABELS[oldValue]} to ${SCORING_MODE_LABELS[value]} will deal a new game. Are you sure?`,
+    );
+    if (confirmed) {
+      gameStore.setScoringMode(value);
+    } else {
+      scoringMode.value = scoreStore.mode;
     }
   }
 });
@@ -133,11 +165,21 @@ watch(cardsDrawn, (value, oldValue) => {
         <form method="dialog">
           <h1>Options</h1>
           <p>Options save automatically</p>
-          <label for="cardsDrawn">Number of cards drawn at a time: </label>
-          <select id="cardsDrawn" v-model="cardsDrawn" name="cardsDrawn">
-            <option :value="1">One</option>
-            <option :value="3">Three</option>
-          </select>
+          <div class="option-row">
+            <label for="cardsDrawn">Number of cards drawn at a time: </label>
+            <select id="cardsDrawn" v-model="cardsDrawn" name="cardsDrawn">
+              <option :value="1">One</option>
+              <option :value="3">Three</option>
+            </select>
+          </div>
+          <div class="option-row">
+            <label for="scoringMode">Scoring mode: </label>
+            <select id="scoringMode" v-model="scoringMode" name="scoringMode">
+              <option value="none">None</option>
+              <option value="classic">Classic</option>
+              <option value="vegas">Vegas</option>
+            </select>
+          </div>
           <div>
             <button>Close Options</button>
           </div>
@@ -167,6 +209,14 @@ watch(cardsDrawn, (value, oldValue) => {
         </form>
       </BaseModal>
     </div>
+    <ScoreDisplay
+      :show-score="scoreStore.showScore"
+      :score="scoreStore.score"
+      :formatted-score="scoreStore.formattedScore"
+      :moves="scoreStore.moves"
+      :best-score="scoreStore.bestScore"
+      :formatted-best-score="scoreStore.formattedBestScore"
+    />
   </div>
 </template>
 
@@ -187,5 +237,9 @@ watch(cardsDrawn, (value, oldValue) => {
   width: 100%;
   box-sizing: border-box;
   padding: 5px;
+}
+
+.option-row {
+  margin-bottom: 0.75rem;
 }
 </style>

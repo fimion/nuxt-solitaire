@@ -6,11 +6,13 @@ import { useKlondikeDeckStore } from "../../stores/deck";
 import { useKlondikeFlopStore } from "../../stores/flop";
 import { useKlondikeGameStore } from "../../stores/game";
 import { useKlondikePlayStore } from "../../stores/play";
+import { useKlondikeScoreStore } from "../../stores/score";
 import { KlondikeCardFlopAction } from "../../utils/actions";
 import { KlondikeDeckSelection } from "../../utils/selections";
 
 describe("KlondikeHeaderArea integration", () => {
   beforeEach(() => {
+    localStorage.clear();
     setActivePinia(createPinia());
   });
 
@@ -173,6 +175,60 @@ describe("KlondikeHeaderArea integration", () => {
       expect(undoBtn!.attributes("disabled")).toBeDefined();
     });
 
+    expect(wrapper.text()).toContain("Score:");
+    expect(wrapper.text()).toContain("Moves:");
+
+    // Switching to "none" hides Score while keeping Moves visible
+    const scoreStore = useKlondikeScoreStore();
+    scoreStore.setMode("none");
+    await vi.waitFor(() => {
+      expect(wrapper.text()).not.toContain("Score:");
+      expect(wrapper.text()).toContain("Moves:");
+    });
+
+    // Switching to "vegas" displays currency-formatted score
+    scoreStore.setMode("vegas");
+    await vi.waitFor(() => {
+      expect(wrapper.text()).toContain("Score:");
+      expect(wrapper.text()).toContain("-$52");
+    });
+
+    wrapper.unmount();
+  });
+
+  it("prompts for confirmation when changing scoring mode and deals a new game only if confirmed", async () => {
+    const wrapper = await mountSuspended(KlondikeHeaderArea);
+    const deckStore = useKlondikeDeckStore();
+    const gameStore = useKlondikeGameStore();
+    const scoreStore = useKlondikeScoreStore();
+
+    scoreStore.setMode("classic");
+    await gameStore.newGame(11111n);
+    const initialSeed = deckStore.seed;
+    const select = wrapper.find("#scoringMode");
+    await vi.waitFor(() => {
+      expect((select.element as HTMLSelectElement).value).toBe("classic");
+    });
+
+    // Cancel confirmation -> keeps mode and current game
+    const confirmMock = vi.fn().mockReturnValueOnce(false);
+    vi.stubGlobal("confirm", confirmMock);
+    await select.setValue("vegas");
+    expect(confirmMock).toHaveBeenCalledWith(
+      "Changing scoring from Classic to Vegas will deal a new game. Are you sure?",
+    );
+    expect(scoreStore.mode).toBe("classic");
+    expect(deckStore.seed).toBe(initialSeed);
+
+    // Accept confirmation -> switches mode and deals a new game
+    confirmMock.mockReturnValueOnce(true);
+    await select.setValue("vegas");
+    await vi.waitFor(() => {
+      expect(scoreStore.mode).toBe("vegas");
+      expect(deckStore.seed).not.toBe(initialSeed);
+    });
+
+    vi.unstubAllGlobals();
     wrapper.unmount();
   });
 });
