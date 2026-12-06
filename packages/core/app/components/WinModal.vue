@@ -33,7 +33,7 @@ function handleNewGame() {
 
 <template>
   <Teleport v-if="props.open" to="#portal">
-    <WinningConfetti />
+    <LazyWinningConfetti />
     <BaseModal
       ref="modal"
       hide-cancel
