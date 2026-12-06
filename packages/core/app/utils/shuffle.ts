@@ -70,12 +70,78 @@ export function parseSeedFromSearch(search: string): bigint | null {
   return parsed > 0n && parsed <= MASK_64 ? parsed : null;
 }
 
+export type ShareOptionValue = string | number | boolean | null | undefined;
+
+export interface ShareInvite<TOptions = Record<string, unknown>> {
+  seed: bigint;
+  options: Partial<TOptions>;
+}
+
+export type ShareOptionParsers<TOptions> = {
+  [K in keyof TOptions]: (raw: string) => TOptions[K] | undefined;
+};
+
 /**
- * Builds a shareable URL containing the `seed` query parameter.
+ * Encodes a flat options object into a compact URL-safe Base64 string
+ * (RFC 4648 §5, no padding). Returns `null` if no defined options remain.
+ */
+export function encodeShareOptions(
+  options: Record<string, ShareOptionValue>,
+): string | null {
+  const cleaned: Record<string, string | number | boolean> = {};
+  for (const [key, value] of Object.entries(options)) {
+    if (value !== null && value !== undefined) {
+      cleaned[key] = value;
+    }
+  }
+  if (Object.keys(cleaned).length === 0) {
+    return null;
+  }
+  const json = JSON.stringify(cleaned);
+  const bytes = new TextEncoder().encode(json);
+  let binary = "";
+  for (const byte of bytes) {
+    binary += String.fromCharCode(byte);
+  }
+  return globalThis
+    .btoa(binary)
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/g, "");
+}
+
+/**
+ * Decodes a URL-safe Base64 options payload back into a plain record.
+ * Returns `{}` safely if the payload is malformed.
+ */
+export function decodeShareOptions(
+  encoded: string,
+): Record<string, unknown> {
+  try {
+    const base64 = encoded.replace(/-/g, "+").replace(/_/g, "/");
+    const padLength = (4 - (base64.length % 4)) % 4;
+    const binary = globalThis.atob(base64 + "=".repeat(padLength));
+    const bytes = Uint8Array.from(binary, (ch) => ch.charCodeAt(0));
+    const json = new TextDecoder().decode(bytes);
+    const parsed: unknown = JSON.parse(json);
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      return parsed as Record<string, unknown>;
+    }
+    return {};
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * Builds a shareable URL containing the `seed` query parameter and an optional
+ * compact URL-safe Base64 `opts` parameter for game-specific configuration.
+ * Defaults to `globalThis.location?.href ?? "http://localhost/"`.
  */
 export function buildShareUrl(
-  baseHref: string,
   seed: Seed | null | undefined,
+  options?: Record<string, ShareOptionValue>,
+  baseHref: string = globalThis.location?.href ?? "http://localhost/",
 ): string {
   const url = new URL(baseHref);
   if (seed !== null && seed !== undefined) {
@@ -83,7 +149,74 @@ export function buildShareUrl(
   } else {
     url.searchParams.delete("seed");
   }
+
+  const encoded = options ? encodeShareOptions(options) : null;
+  if (encoded) {
+    url.searchParams.set("opts", encoded);
+  } else {
+    url.searchParams.delete("opts");
+  }
+
   return url.toString();
+}
+
+/**
+ * Parses a share invitation (`seed` + typed game-specific options) from a URL
+ * query string. Reads the compact Base64 `opts` parameter first and falls back
+ * to individual query parameters if present. Returns `null` if no valid `seed`
+ * is present; invalid option values are omitted.
+ */
+export function parseShareInvite<TOptions>(
+  search: string,
+  parsers: ShareOptionParsers<TOptions>,
+): ShareInvite<TOptions> | null {
+  const seed = parseSeedFromSearch(search);
+  if (seed === null) {
+    return null;
+  }
+
+  const params = new URLSearchParams(search);
+  const rawOptsParam = params.get("opts");
+  const decodedOpts = rawOptsParam ? decodeShareOptions(rawOptsParam) : {};
+  const options: Partial<TOptions> = {};
+
+  for (const key of Object.keys(parsers) as (keyof TOptions)[]) {
+    const keyStr = String(key);
+    const rawFromOpts = decodedOpts[keyStr];
+    const raw =
+      rawFromOpts !== undefined && rawFromOpts !== null
+        ? String(rawFromOpts)
+        : params.get(keyStr);
+    if (raw !== null) {
+      const parsed = parsers[key](raw);
+      if (parsed !== undefined) {
+        options[key] = parsed;
+      }
+    }
+  }
+
+  return { seed, options };
+}
+
+/**
+ * Removes `seed`, `opts`, and any specified option query parameters from the
+ * current URL using `history.replaceState`.
+ */
+export function clearShareParamsFromUrl(optionKeys: readonly string[] = []) {
+  if (!globalThis.location || !globalThis.history?.replaceState) {
+    return;
+  }
+  const url = new URL(globalThis.location.href);
+  let changed = false;
+  for (const key of ["seed", "opts", ...optionKeys]) {
+    if (url.searchParams.has(key)) {
+      url.searchParams.delete(key);
+      changed = true;
+    }
+  }
+  if (changed) {
+    globalThis.history.replaceState({}, "", url);
+  }
 }
 
 /**

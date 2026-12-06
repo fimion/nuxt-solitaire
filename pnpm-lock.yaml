@@ -50,6 +50,9 @@ importers:
       '@nuxt-solitaire/klondike':
         specifier: workspace:*
         version: link:../../packages/klondike
+      '@nuxt-solitaire/spider':
+        specifier: workspace:*
+        version: link:../../packages/spider
       '@pinia/nuxt':
         specifier: ^1.0.3
         version: 1.0.3(pinia@4.1.0)(rolldown@1.4.0)
@@ -111,6 +114,22 @@ importers:
         version: 4.7.1(acorn@8.19.0)(eslint@10.16.0)(pinia@4.1.0)(rolldown@1.4.0)(typescript@5.9.3)(vite@8.4.1)
 
   packages/klondike:
+    dependencies:
+      '@nuxt-solitaire/core':
+        specifier: workspace:*
+        version: link:../core
+      pinia:
+        specifier: ^4.1.0
+        version: 4.1.0(@vue/devtools-api@8.2.1)(typescript@5.9.3)(vue@3.5.47)
+      vue:
+        specifier: ^3.5.47
+        version: 3.5.47(typescript@5.9.3)
+    devDependencies:
+      nuxt:
+        specifier: ^4.7.1
+        version: 4.7.1(acorn@8.19.0)(eslint@10.16.0)(pinia@4.1.0)(rolldown@1.4.0)(typescript@5.9.3)(vite@8.4.1)
+
+  packages/spider:
     dependencies:
       '@nuxt-solitaire/core':
         specifier: workspace:*

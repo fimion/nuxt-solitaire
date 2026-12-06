@@ -17,10 +17,12 @@ defineOptions({
 <style scoped>
 .card-holder {
   font-size: 2.5rem;
-  border: var(--color-white) solid 3px;
-  border-radius: 0.5rem;
-  max-width: 100px;
+  border: var(--color-white) solid var(--card-border-width);
+  border-radius: var(--card-border-radius);
+  width: 100%;
+  max-width: var(--card-max-width);
   max-height: var(--card-height);
+  aspect-ratio: var(--card-aspect-ratio);
   height: 100%;
   display: flex;
   justify-content: center;
@@ -30,12 +32,6 @@ defineOptions({
   opacity: 0.5;
   padding: 0;
   margin: 0;
-}
-
-@media screen and (min-width: 768px) {
-  .card-holder {
-    max-height: 150px;
-  }
 }
 
 .card-holder:disabled {

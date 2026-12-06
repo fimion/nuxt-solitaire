@@ -3,8 +3,11 @@ import {
   buildShareUrl,
   createPlayingDeck,
   createSeededRandom,
+  decodeShareOptions,
+  encodeShareOptions,
   generateSeed,
   parseSeedFromSearch,
+  parseShareInvite,
   shuffle,
 } from "./shuffle";
 import { BaseAction, ClearSelectionAction } from "./actions";
@@ -75,15 +78,17 @@ describe("parseSeedFromSearch", () => {
 
 describe("buildShareUrl", () => {
   it("appends or replaces the 64-bit seed query parameter on the URL", () => {
-    expect(buildShareUrl("http://localhost:3000/klondike", 424242n)).toBe(
-      "http://localhost:3000/klondike?seed=424242",
-    );
+    expect(
+      buildShareUrl(424242n, undefined, "http://localhost:3000/klondike"),
+    ).toBe("http://localhost:3000/klondike?seed=424242");
     expect(
       buildShareUrl(
-        "http://localhost:3000/klondike?seed=111",
         18446744073709551615n,
+        undefined,
+        "http://localhost:3000/klondike?seed=111",
       ),
     ).toBe("http://localhost:3000/klondike?seed=18446744073709551615");
+    expect(buildShareUrl(424242n)).toContain("seed=424242");
   });
 });
 
@@ -146,5 +151,63 @@ describe("BaseSelection and BaseAction", () => {
 
     const clearAction = new ClearSelectionAction();
     expect(clearAction.validate(selection)).toBe(false);
+  });
+});
+
+describe("Base64 share URL options", () => {
+  it("encodes and decodes game options into a single URL-safe Base64 opts param", () => {
+    const url = buildShareUrl(
+      424242n,
+      {
+        suits: 4,
+        scoring: "classic",
+        relaxed: 1,
+      },
+      "https://example.com/spider",
+    );
+
+    const parsedUrl = new URL(url);
+    expect(Array.from(parsedUrl.searchParams.keys())).toEqual(["seed", "opts"]);
+    expect(parsedUrl.searchParams.get("seed")).toBe("424242");
+
+    const encodedOpts = parsedUrl.searchParams.get("opts")!;
+    expect(encodedOpts).not.toMatch(/[+/=]/);
+    expect(decodeShareOptions(encodedOpts)).toEqual({
+      suits: 4,
+      scoring: "classic",
+      relaxed: 1,
+    });
+
+    const invite = parseShareInvite(parsedUrl.search, {
+      suits: (raw) =>
+        raw === "1" ? 1 : raw === "2" ? 2 : raw === "4" ? 4 : undefined,
+      scoring: (raw) =>
+        raw === "none" || raw === "classic" ? raw : undefined,
+      relaxed: (raw) =>
+        raw === "1" ? true : raw === "0" ? false : undefined,
+    });
+
+    expect(invite).toEqual({
+      seed: 424242n,
+      options: { suits: 4, scoring: "classic", relaxed: true },
+    });
+  });
+
+  it("handles malformed opts gracefully and omits invalid option values", () => {
+    expect(encodeShareOptions({ empty: undefined, nothing: null })).toBeNull();
+    expect(decodeShareOptions("%%%not-valid-base64%%%")).toEqual({});
+
+    const invite = parseShareInvite("?seed=99&opts=not-valid&draw=3", {
+      draw: (raw) => (raw === "1" ? 1 : raw === "3" ? 3 : undefined),
+      scoring: (raw) =>
+        raw === "none" || raw === "classic" || raw === "vegas"
+          ? raw
+          : undefined,
+    });
+
+    expect(invite).toEqual({
+      seed: 99n,
+      options: { draw: 3 },
+    });
   });
 });

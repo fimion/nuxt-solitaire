@@ -62,8 +62,8 @@ const displayBest = computed(() => {
   align-items: center;
   gap: 0.75rem;
   padding: 0.35rem 0.65rem;
-  border-radius: 6px;
-  background-color: rgba(0, 0, 0, 0.55);
+  border-radius: var(--hud-radius);
+  background-color: var(--hud-bg);
   backdrop-filter: blur(4px);
   font-size: 0.9rem;
   color: var(--color-white);

@@ -62,16 +62,18 @@ watchOnce(dialogEl, () => {
       <slot name="activator-text">Open Modal</slot>
     </button>
   </slot>
-  <dialog :id="dialogId" ref="dialog" @close="handleDialogEvents">
-    <form v-if="!props.hideCancel" method="dialog" class="cancel-form">
-      <button aria-label="Close modal" value="cancel" class="cancel-btn">
-        X
-      </button>
-    </form>
-    <div>
-      <slot />
-    </div>
-  </dialog>
+  <Teleport to="body">
+    <dialog :id="dialogId" ref="dialog" @close="handleDialogEvents">
+      <form v-if="!props.hideCancel" method="dialog" class="cancel-form">
+        <button aria-label="Close modal" value="cancel" class="cancel-btn">
+          X
+        </button>
+      </form>
+      <div>
+        <slot />
+      </div>
+    </dialog>
+  </Teleport>
 </template>
 
 <style scoped>
