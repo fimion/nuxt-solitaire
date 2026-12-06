@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mountSuspended } from "@nuxt/test-utils/runtime";
 import { createPinia, setActivePinia } from "pinia";
+import { encodeShareOptions } from "#layers/core/app/utils/shuffle";
 import KlondikeHeaderArea from "./HeaderArea.vue";
 import { useKlondikeDeckStore } from "../../stores/deck";
 import { useKlondikeFlopStore } from "../../stores/flop";
@@ -19,6 +20,7 @@ describe("KlondikeHeaderArea integration", () => {
   afterEach(() => {
     const url = new URL(window.location.href);
     url.searchParams.delete("seed");
+    url.searchParams.delete("opts");
     window.history.replaceState({}, "", url);
   });
 
@@ -43,11 +45,11 @@ describe("KlondikeHeaderArea integration", () => {
     expect(replayActivator).toBeDefined();
     await replayActivator!.trigger("click");
 
-    const replayConfirmBtn = wrapper
-      .findAll("button")
-      .find((b) => b.text().trim() === "Replay Game");
+    const replayConfirmBtn = Array.from(
+      document.body.querySelectorAll("button"),
+    ).find((b) => b.textContent?.trim() === "Replay Game");
     expect(replayConfirmBtn).toBeDefined();
-    await replayConfirmBtn!.trigger("click");
+    replayConfirmBtn!.click();
 
     await vi.waitFor(() => {
       expect(playStore.ready).toBe(true);
@@ -62,33 +64,42 @@ describe("KlondikeHeaderArea integration", () => {
     wrapper.unmount();
   });
 
-  it("opens the invitation modal when ?seed= is in the URL and starts that seeded game on confirm", async () => {
+  it("opens the invitation modal when ?seed= and ?opts= are in the URL and applies those options on confirm", async () => {
     const url = new URL(window.location.href);
     url.searchParams.set("seed", "777777");
+    url.searchParams.set(
+      "opts",
+      encodeShareOptions({ draw: 1, scoring: "vegas" })!,
+    );
     window.history.replaceState({}, "", url);
 
     const wrapper = await mountSuspended(KlondikeHeaderArea);
     const deckStore = useKlondikeDeckStore();
     const playStore = useKlondikePlayStore();
+    const scoreStore = useKlondikeScoreStore();
 
     await vi.waitFor(() => {
-      expect(wrapper.text()).toContain(
+      expect(document.body.textContent).toContain(
         "You've been invited to play game 777777. Would you like to start a new game with that seed?",
       );
+      expect(document.body.textContent).toContain("1-card draw, Vegas scoring");
     });
 
-    const startSeededBtn = wrapper
-      .findAll("button")
-      .find((b) => b.text().trim() === "Start New Game");
+    const startSeededBtn = Array.from(
+      document.body.querySelectorAll("button"),
+    ).find((b) => b.textContent?.trim() === "Start New Game");
     expect(startSeededBtn).toBeDefined();
-    await startSeededBtn!.trigger("click");
+    startSeededBtn!.click();
 
     await vi.waitFor(() => {
       expect(playStore.ready).toBe(true);
     });
 
     expect(deckStore.seed).toBe(777777n);
+    expect(deckStore.cardsDrawn).toBe(1);
+    expect(scoreStore.mode).toBe("vegas");
     expect(new URLSearchParams(window.location.search).has("seed")).toBe(false);
+    expect(new URLSearchParams(window.location.search).has("opts")).toBe(false);
 
     wrapper.unmount();
   });
@@ -111,22 +122,23 @@ describe("KlondikeHeaderArea integration", () => {
     await shareActivator!.trigger("click");
 
     await vi.waitFor(() => {
-      const input = wrapper.find(".share-url-input")
-        .element as HTMLInputElement;
-      expect(input.value).toContain("seed=314159");
+      const input = document.body.querySelector(
+        ".share-url-input",
+      ) as HTMLInputElement | null;
+      expect(input?.value).toContain("seed=314159");
     });
 
-    const copyBtn = wrapper
-      .findAll("button")
-      .find((b) => b.text().trim() === "Copy Link");
+    const copyBtn = Array.from(document.body.querySelectorAll("button")).find(
+      (b) => b.textContent?.trim() === "Copy Link",
+    );
     expect(copyBtn).toBeDefined();
-    await copyBtn!.trigger("click");
+    copyBtn!.click();
 
     await vi.waitFor(() => {
       expect(writeTextMock).toHaveBeenCalledWith(
         expect.stringContaining("seed=314159"),
       );
-      expect(copyBtn!.text().trim()).toBe("Copied!");
+      expect(copyBtn!.textContent?.trim()).toBe("Copied!");
     });
 
     wrapper.unmount();
@@ -205,24 +217,31 @@ describe("KlondikeHeaderArea integration", () => {
     scoreStore.setMode("classic");
     await gameStore.newGame(11111n);
     const initialSeed = deckStore.seed;
-    const select = wrapper.find("#scoringMode");
+    const select = document.body.querySelector(
+      "#scoringMode",
+    ) as HTMLSelectElement;
+    expect(select).not.toBeNull();
     await vi.waitFor(() => {
-      expect((select.element as HTMLSelectElement).value).toBe("classic");
+      expect(select.value).toBe("classic");
     });
 
     // Cancel confirmation -> keeps mode and current game
     const confirmMock = vi.fn().mockReturnValueOnce(false);
     vi.stubGlobal("confirm", confirmMock);
-    await select.setValue("vegas");
-    expect(confirmMock).toHaveBeenCalledWith(
-      "Changing scoring from Classic to Vegas will deal a new game. Are you sure?",
-    );
+    select.value = "vegas";
+    select.dispatchEvent(new Event("change"));
+    await vi.waitFor(() => {
+      expect(confirmMock).toHaveBeenCalledWith(
+        "Changing scoring from Classic to Vegas will deal a new game. Are you sure?",
+      );
+    });
     expect(scoreStore.mode).toBe("classic");
     expect(deckStore.seed).toBe(initialSeed);
 
     // Accept confirmation -> switches mode and deals a new game
     confirmMock.mockReturnValueOnce(true);
-    await select.setValue("vegas");
+    select.value = "vegas";
+    select.dispatchEvent(new Event("change"));
     await vi.waitFor(() => {
       expect(scoreStore.mode).toBe("vegas");
       expect(deckStore.seed).not.toBe(initialSeed);

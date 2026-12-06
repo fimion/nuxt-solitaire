@@ -44,10 +44,16 @@ useUndoShortcut(triggerUndo, shortcutEnabled);
 
 <style scoped>
 .undo-button {
-  padding: 5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2rem;
+  box-sizing: border-box;
+  padding: 5px 8px;
   margin-right: 5px;
   background-color: var(--color-btn);
   border-color: var(--color-btn-border);
+  cursor: pointer;
 }
 
 .undo-button:disabled {
