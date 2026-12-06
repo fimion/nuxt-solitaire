@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, useTemplateRef } from "vue";
+import { computed } from "vue";
 import { SPIDER_TOTAL_RUNS, useSpiderFinalStore } from "../../stores/final";
 import { useSpiderGameStore } from "../../stores/game";
 
@@ -19,14 +19,6 @@ const flyingFoundationIndices = computed(
 
 const gameIsWon = computed(() => finalStore.isWon);
 
-const modalRef = useTemplateRef<{ dialog: HTMLDialogElement | null }>("modal");
-
-function handleWinModalClose(e: string): void {
-  if (e !== "start") {
-    modalRef.value?.dialog?.showModal();
-  }
-}
-
 function startNewGame() {
   gameStore.newGame();
 }
@@ -39,7 +31,9 @@ function startNewGame() {
       :key="'spider-final-' + index"
       :data-spider-foundation="index"
     >
-      <CardHolder v-if="!run || run.length === 0 || flyingFoundationIndices.has(index)">
+      <CardHolder
+        v-if="!run || run.length === 0 || flyingFoundationIndices.has(index)"
+      >
         <BaseSvg />
       </CardHolder>
       <PlayingCard
@@ -51,25 +45,7 @@ function startNewGame() {
       />
     </CardStack>
 
-    <Teleport v-if="gameIsWon" to="#portal">
-      <WinningConfetti />
-      <BaseModal
-        ref="modal"
-        hide-cancel
-        default-open
-        @close="handleWinModalClose"
-      >
-        <template #activator>
-          <span><!-- Intentionally left blank --></span>
-        </template>
-        <div class="win-modal">
-          <h1>You win!</h1>
-          <form method="dialog">
-            <NewGameButton value="start" @confirm="startNewGame" />
-          </form>
-        </div>
-      </BaseModal>
-    </Teleport>
+    <WinModal :open="gameIsWon" @new-game="startNewGame" />
   </div>
 </template>
 
@@ -81,9 +57,5 @@ function startNewGame() {
   grid-template-rows: 1fr;
   align-items: start;
   height: 100%;
-}
-
-.win-modal {
-  text-align: center;
 }
 </style>
