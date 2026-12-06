@@ -1,29 +1,10 @@
-import eslint from '@eslint/js';
-import eslintConfigPrettier from 'eslint-config-prettier';
-import eslintPluginVue from 'eslint-plugin-vue';
-import globals from 'globals';
-import typescriptEslint from 'typescript-eslint';
+// @ts-check
+import withNuxt from "./.nuxt/eslint.config.mjs";
 
-export default typescriptEslint.config(
-    { ignores: ['*.d.ts', '**/coverage', '**/dist'] },
-    {
-      extends: [
-        eslint.configs.recommended,
-        ...typescriptEslint.configs.recommended,
-        ...eslintPluginVue.configs['flat/recommended'],
-      ],
-      files: ['**/*.{ts,vue}'],
-      languageOptions: {
-        ecmaVersion: 'latest',
-        sourceType: 'module',
-        globals: globals.browser,
-        parserOptions: {
-          parser: typescriptEslint.parser,
-        },
-      },
-      rules: {
-        // your rules
-      },
-    },
-    eslintConfigPrettier
-);
+export default withNuxt({
+  rules: {
+    // Allow single-word or simple template formatting consistent with existing components
+    "vue/html-self-closing": "off",
+    "vue/multi-word-component-names": "off",
+  },
+});
