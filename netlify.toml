@@ -1,6 +1,6 @@
 [build]
-  command = "npm run generate"
-  publish = "dist"
+  command = "pnpm generate"
+  publish = "apps/app/dist"
 
 [[redirects]]
   from = "/*"

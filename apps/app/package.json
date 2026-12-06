@@ -1,0 +1,37 @@
+{
+  "name": "@nuxt-solitaire/app",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "nuxt dev",
+    "build": "nuxt build",
+    "generate": "nuxt generate",
+    "preview": "nuxt preview",
+    "postinstall": "nuxt prepare",
+    "typecheck": "nuxt typecheck",
+    "lint": "eslint .",
+    "lint:fix": "eslint --fix ."
+  },
+  "dependencies": {
+    "@nuxt-solitaire/core": "workspace:*",
+    "@nuxt-solitaire/klondike": "workspace:*",
+    "@pinia/nuxt": "^1.0.3",
+    "nuxt": "^4.7.1",
+    "pinia": "^4.1.0",
+    "pinia-plugin-persistedstate": "^4.7.1",
+    "vue": "^3.5.47",
+    "vue-router": "^5.5.3"
+  },
+  "devDependencies": {
+    "@nuxt/eslint": "^1.17.0",
+    "@types/node": "^22.15.0",
+    "@vite-pwa/nuxt": "^2.0.5",
+    "eslint": "^10.15.0",
+    "typescript": "^5.9.3",
+    "vue-tsc": "^3.3.14"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
