@@ -2,6 +2,8 @@
 import { computed } from "vue";
 import { EmptyCard } from "#layers/core/app/utils/card";
 import { ClearSelectionAction } from "#layers/core/app/utils/actions";
+import { startCardDrag } from "#layers/core/app/utils/dnd";
+import { useDropTarget } from "#layers/core/app/composables/useDropTarget";
 import { isValidSpiderRun, type SpiderCard } from "../../utils/deck";
 import { SpiderPlayStackAction } from "../../utils/actions";
 import { SpiderPlaySelection } from "../../utils/selections";
@@ -15,7 +17,7 @@ const props = defineProps<{
 
 const playStore = useSpiderPlayStore();
 const gameStore = useSpiderGameStore();
-const { isSelected: checkIsSelected } = useSpiderSelection();
+const { isSelected: checkIsSelected, currentSelection } = useSpiderSelection();
 
 const cards = computed(() => playStore.stacks[props.stack] ?? []);
 const bottomCard = computed<SpiderCard | null>(() => {
@@ -63,22 +65,78 @@ function clickHandler(card: SpiderCard) {
 function isSelected(card: SpiderCard) {
   return checkIsSelected(card);
 }
+
+function getCandidateRun(card: SpiderCard): SpiderCard[] | null {
+  if (!card.faceUp) return null;
+  const index = cards.value.findIndex((c) => c.uid === card.uid);
+  if (index === -1) return null;
+  const candidate = cards.value.slice(index);
+  return isValidSpiderRun(candidate) ? candidate : null;
+}
+
+function isDraggable(card: SpiderCard): boolean {
+  return getCandidateRun(card) !== null;
+}
+
+function getDropAction() {
+  return new SpiderPlayStackAction(
+    props.stack,
+    bottomCard.value ?? new EmptyCard(),
+  );
+}
+
+const { isDropTarget, onDragOver, onDragLeave, onDrop } = useDropTarget({
+  canDrop: () =>
+    Boolean(
+      currentSelection.value && getDropAction().validate(currentSelection.value),
+    ),
+  onDrop: () => gameStore.moveCards(getDropAction()),
+});
+
+function dragStartHandler(event: DragEvent, card: SpiderCard) {
+  const candidate = getCandidateRun(card);
+  if (!candidate) {
+    event.preventDefault();
+    return;
+  }
+  gameStore.selectCards(new SpiderPlaySelection(props.stack, candidate));
+  startCardDrag(event, card.uid, candidate.length);
+}
+
+function dragEndHandler() {
+  gameStore.selectCards(null);
+}
 </script>
 
 <template>
-  <div :data-spider-column="props.stack">
-    <CardHolder v-if="cards.length === 0" @click="emptyClickHandler">
+  <div
+    :data-spider-column="props.stack"
+    @dragover="onDragOver"
+    @dragleave="onDragLeave"
+    @drop="onDrop"
+  >
+    <CardHolder
+      v-if="cards.length === 0"
+      :class="{ 'drop-target': isDropTarget }"
+      @click="emptyClickHandler"
+    >
       <BaseSvg />
     </CardHolder>
     <VerticalSpread v-else>
       <PlayingCard
         v-for="card in cards"
         :key="card.uid"
-        class="spider-card"
+        :class="[
+          'spider-card',
+          { 'drop-target': isDropTarget && bottomCard?.uid === card.uid },
+        ]"
         :card="card"
         :is-selected="isSelected(card)"
         :disabled="cardDisabled(card)"
+        :draggable="isDraggable(card)"
         @click="clickHandler(card)"
+        @dragstart="dragStartHandler($event, card)"
+        @dragend="dragEndHandler"
       />
     </VerticalSpread>
   </div>

@@ -59,9 +59,12 @@ const DISPLAY_PATTERNS: Partial<Record<CardRank, SymbolPos[]>> = {
 interface Props {
   card: Card | EmptyCard;
   isSelected: boolean;
+  draggable?: boolean;
 }
 
-const props = defineProps<Props>();
+const props = withDefaults(defineProps<Props>(), {
+  draggable: false,
+});
 
 const playingCard = computed<Card | null>(() =>
   props.card.isEmpty ? null : (props.card as Card),
@@ -92,6 +95,7 @@ const color = computed<"red" | "black">(() =>
   <button
     class="card"
     v-bind="$attrs"
+    :draggable="props.draggable && faceUp"
     :class="{ 'face-up': faceUp, 'face-down': !faceUp, selected: isSelected }"
     :aria-label="faceUp ? readableName : 'Face down card'"
   >
@@ -185,6 +189,14 @@ const color = computed<"red" | "black">(() =>
     box-shadow 0.2s ease,
     filter 0.2s ease,
     border-color 0.2s ease;
+}
+
+.card[draggable="true"] {
+  cursor: grab;
+}
+
+.card[draggable="true"]:active {
+  cursor: grabbing;
 }
 
 .card[disabled] {
