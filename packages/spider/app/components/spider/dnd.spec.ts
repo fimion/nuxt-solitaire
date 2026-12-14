@@ -7,6 +7,12 @@ import { useSpiderGameStore } from "../../stores/game";
 import { createSpiderCard, type SpiderCard } from "../../utils/deck";
 import type { CardRank, CardSuit } from "#layers/core/app/utils/constants";
 
+/**
+ * Runs in vitest browser mode (see vitest.config.ts): pointer dragging
+ * hit-tests real layout via `document.elementFromPoint`, which happy-dom
+ * cannot provide.
+ */
+
 function makeCard(
   suit: CardSuit,
   rank: CardRank,
@@ -18,19 +24,34 @@ function makeCard(
   return card;
 }
 
-function createDataTransfer() {
-  const data = new Map<string, string>();
-  return {
-    effectAllowed: "none",
-    dropEffect: "none",
-    setData: vi.fn((type: string, value: string) => {
-      data.set(type, value);
-    }),
-    getData: vi.fn((type: string) => data.get(type) ?? ""),
-  };
+function centerOf(el: Element) {
+  const rect = el.getBoundingClientRect();
+  return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
 }
 
-describe("Spider native drag and drop", () => {
+function firePointer(
+  type: "pointerdown" | "pointermove" | "pointerup" | "pointercancel",
+  target: EventTarget,
+  x: number,
+  y: number,
+  pointerId = 1,
+) {
+  target.dispatchEvent(
+    new PointerEvent(type, {
+      pointerId,
+      pointerType: "mouse",
+      isPrimary: true,
+      bubbles: true,
+      composed: true,
+      cancelable: true,
+      clientX: x,
+      clientY: y,
+      buttons: type === "pointerup" || type === "pointercancel" ? 0 : 1,
+    }),
+  );
+}
+
+describe("Spider pointer drag and drop", () => {
   let portalHost: HTMLElement;
 
   beforeEach(() => {
@@ -41,11 +62,27 @@ describe("Spider native drag and drop", () => {
   });
 
   afterEach(() => {
+    // Safety net: cancel any drag leaked by a failed assertion mid-gesture.
+    firePointer("pointercancel", document.body, 0, 0);
+    document
+      .querySelectorAll(".test-scroll-spacer")
+      .forEach((el) => el.remove());
     portalHost.remove();
   });
 
-  it("drags a valid same-suit run onto a compatible column and rejects broken runs as draggable", async () => {
-    const wrapper = await mountSuspended(SpiderPlayArea);
+  it("drags a valid same-suit run onto a compatible column and rejects broken runs", async () => {
+    const wrapper = await mountSuspended(SpiderPlayArea, {
+      attachTo: document.body,
+    });
+    // Extra scroll room below the board: without it the document is barely
+    // taller than the viewport and the board cannot be positioned away from
+    // the controller's edge auto-scroll band.
+    const spacer = document.createElement("div");
+    spacer.className = "test-scroll-spacer";
+    spacer.style.height = "1200px";
+    document.body.append(spacer);
+    // Center the board so drop points stay outside the auto-scroll band.
+    wrapper.element.scrollIntoView({ block: "center" });
     const playStore = useSpiderPlayStore();
     const gameStore = useSpiderGameStore();
 
@@ -66,24 +103,54 @@ describe("Spider native drag and drop", () => {
     });
 
     const brokenTopCard = wrapper.find('button[aria-label="Nine of Hearts"]');
-    expect(brokenTopCard.attributes("draggable")).toBe("false");
+    expect(brokenTopCard.classes()).not.toContain("draggable");
 
     const sixOfSpades = wrapper.find('button[aria-label="Six of Spades"]');
-    expect(sixOfSpades.attributes("draggable")).toBe("true");
+    expect(sixOfSpades.classes()).toContain("draggable");
 
-    const dt = createDataTransfer();
-    await sixOfSpades.trigger("dragstart", { dataTransfer: dt });
+    // A broken run refuses to start a drag at all.
+    const nineEl = brokenTopCard.element as HTMLButtonElement;
+    const nineRect = nineEl.getBoundingClientRect();
+    firePointer("pointerdown", nineEl, nineRect.left + 10, nineRect.top + 10);
+    firePointer(
+      "pointermove",
+      document.body,
+      nineRect.left + 50,
+      nineRect.top + 50,
+    );
+    expect(gameStore.selectedCard).toBeNull();
+    expect(document.querySelector(".pointer-drag-ghost")).toBeNull();
+    firePointer(
+      "pointerup",
+      document.body,
+      nineRect.left + 50,
+      nineRect.top + 50,
+    );
+
+    // Drag the valid 6♠→5♠ run onto 7♥.
+    const sixEl = sixOfSpades.element as HTMLButtonElement;
+    const sixRect = sixEl.getBoundingClientRect();
+    firePointer("pointerdown", sixEl, sixRect.left + 10, sixRect.top + 10);
+    firePointer(
+      "pointermove",
+      document.body,
+      sixRect.left + 40,
+      sixRect.top + 40,
+    );
     expect(gameStore.selectedCard?.card).toBe("6S");
-    expect(dt.setData).toHaveBeenCalledWith("text/plain", "0-6S");
 
     const col2 = wrapper.find('[data-spider-column="2"]');
-    await col2.trigger("dragover", { dataTransfer: dt });
-    const sevenOfHearts = col2.find('button[aria-label="Seven of Hearts"]');
-    expect(col2.classes()).not.toContain("drop-target");
-    expect(sevenOfHearts.classes()).toContain("drop-target");
+    const col2Target = centerOf(col2.element);
+    firePointer("pointermove", document.body, col2Target.x, col2Target.y);
 
-    await col2.trigger("drop", { dataTransfer: dt });
-    await sixOfSpades.trigger("dragend");
+    await vi.waitFor(() => {
+      const sevenOfHearts = col2.element.querySelector(
+        'button[aria-label="Seven of Hearts"]',
+      );
+      expect(sevenOfHearts?.classList.contains("drop-target")).toBe(true);
+    });
+
+    firePointer("pointerup", document.body, col2Target.x, col2Target.y);
 
     await vi.waitFor(() => {
       expect(playStore.stacks[1]).toHaveLength(0);

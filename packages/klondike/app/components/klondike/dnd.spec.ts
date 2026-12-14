@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { defineComponent, h } from "vue";
+import { defineComponent, h, nextTick } from "vue";
 import { mountSuspended } from "@nuxt/test-utils/runtime";
 import { setActivePinia, createPinia } from "pinia";
 import KlondikeFinalArea from "./FinalArea.vue";
@@ -8,30 +8,55 @@ import { useKlondikeFinalStore } from "../../stores/final";
 import { useKlondikePlayStore } from "../../stores/play";
 import { useKlondikeGameStore } from "../../stores/game";
 
+/**
+ * Runs in vitest browser mode (see vitest.config.ts): pointer dragging
+ * hit-tests real layout via `document.elementFromPoint`, which happy-dom
+ * cannot provide.
+ */
+
 const BoardHarness = defineComponent({
   name: "KlondikeDndHarness",
   setup() {
     return () =>
       h("div", { class: "board-harness" }, [
-        h("div", { id: "final" }, [h(KlondikeFinalArea)]),
+        // The real board grid gives the final row a definite height; without
+        // it, CardStack's `height: 100%` collapses and the zone has no box.
+        h("div", { id: "final", style: { height: "var(--card-height)" } }, [
+          h(KlondikeFinalArea),
+        ]),
         h("div", { id: "play" }, [h(KlondikePlayArea)]),
       ]);
   },
 });
 
-function createDataTransfer() {
-  const data = new Map<string, string>();
-  return {
-    effectAllowed: "none",
-    dropEffect: "none",
-    setData: vi.fn((type: string, value: string) => {
-      data.set(type, value);
-    }),
-    getData: vi.fn((type: string) => data.get(type) ?? ""),
-  };
+function centerOf(el: Element) {
+  const rect = el.getBoundingClientRect();
+  return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
 }
 
-describe("Klondike native drag and drop (seed 999)", () => {
+function firePointer(
+  type: "pointerdown" | "pointermove" | "pointerup" | "pointercancel",
+  target: EventTarget,
+  x: number,
+  y: number,
+  pointerId = 1,
+) {
+  target.dispatchEvent(
+    new PointerEvent(type, {
+      pointerId,
+      pointerType: "mouse",
+      isPrimary: true,
+      bubbles: true,
+      composed: true,
+      cancelable: true,
+      clientX: x,
+      clientY: y,
+      buttons: type === "pointerup" || type === "pointercancel" ? 0 : 1,
+    }),
+  );
+}
+
+describe("Klondike pointer drag and drop (seed 999)", () => {
   let portalHost: HTMLElement;
 
   beforeEach(() => {
@@ -42,11 +67,27 @@ describe("Klondike native drag and drop (seed 999)", () => {
   });
 
   afterEach(() => {
+    // Safety net: cancel any drag leaked by a failed assertion mid-gesture.
+    firePointer("pointercancel", document.body, 0, 0);
+    document
+      .querySelectorAll(".test-scroll-spacer")
+      .forEach((el) => el.remove());
     portalHost.remove();
   });
 
   it("drags A♠ from play stack 6 to Spades final stack and back onto 2♦ in play stack 3", async () => {
-    const wrapper = await mountSuspended(BoardHarness);
+    const wrapper = await mountSuspended(BoardHarness, {
+      attachTo: document.body,
+    });
+    // Extra scroll room below the board: without it the document is barely
+    // taller than the viewport and the board cannot be positioned away from
+    // the controller's edge auto-scroll band.
+    const spacer = document.createElement("div");
+    spacer.className = "test-scroll-spacer";
+    spacer.style.height = "1200px";
+    document.body.append(spacer);
+    // Center the board so drop points stay outside the auto-scroll band.
+    wrapper.element.scrollIntoView({ block: "center" });
     const finalStore = useKlondikeFinalStore();
     const playStore = useKlondikePlayStore();
     const gameStore = useKlondikeGameStore();
@@ -59,20 +100,30 @@ describe("Klondike native drag and drop (seed 999)", () => {
       expect(btn.exists()).toBe(true);
       return btn;
     });
-    expect(playAceBtn.attributes("draggable")).toBe("true");
+    expect(playAceBtn.classes()).toContain("draggable");
 
-    const dt1 = createDataTransfer();
-    await playAceBtn.trigger("dragstart", { dataTransfer: dt1 });
+    const aceEl = playAceBtn.element as HTMLButtonElement;
+    const aceRect = aceEl.getBoundingClientRect();
+    firePointer("pointerdown", aceEl, aceRect.left + 10, aceRect.top + 10);
+    firePointer(
+      "pointermove",
+      document.body,
+      aceRect.left + 40,
+      aceRect.top + 40,
+    );
+
     expect(gameStore.selectedCard?.card).toBe("AS");
-    expect(dt1.setData).toHaveBeenCalledWith("text/plain", "AS");
 
     const spadesIndex = finalStore.suits.indexOf("S");
     const spadesFinalStack = wrapper.findAll("#final .card-stack")[spadesIndex]!;
-    await spadesFinalStack.trigger("dragover", { dataTransfer: dt1 });
-    expect(spadesFinalStack.classes()).toContain("drop-target");
+    const spadesTarget = centerOf(spadesFinalStack.element);
+    firePointer("pointermove", document.body, spadesTarget.x, spadesTarget.y);
 
-    await spadesFinalStack.trigger("drop", { dataTransfer: dt1 });
-    await playAceBtn.trigger("dragend");
+    await vi.waitFor(() => {
+      expect(spadesFinalStack.classes()).toContain("drop-target");
+    });
+
+    firePointer("pointerup", document.body, spadesTarget.x, spadesTarget.y);
 
     await vi.waitFor(() => {
       expect(finalStore.stacks.S.map((c) => c.card)).toEqual(["AS"]);
@@ -85,22 +136,37 @@ describe("Klondike native drag and drop (seed 999)", () => {
       expect(btn.exists()).toBe(true);
       return btn;
     });
-    expect(finalAceBtn.attributes("draggable")).toBe("true");
+    expect(finalAceBtn.classes()).toContain("draggable");
 
-    const dt2 = createDataTransfer();
-    await finalAceBtn.trigger("dragstart", { dataTransfer: dt2 });
+    const finalAceEl = finalAceBtn.element as HTMLButtonElement;
+    const finalRect = finalAceEl.getBoundingClientRect();
+    firePointer(
+      "pointerdown",
+      finalAceEl,
+      finalRect.left + 10,
+      finalRect.top + 10,
+    );
+    firePointer(
+      "pointermove",
+      document.body,
+      finalRect.left + 40,
+      finalRect.top + 40,
+    );
+
     expect(gameStore.selectedCard?.card).toBe("AS");
 
     const playStack3 = wrapper.findAll("#play .klondike-play-grid > div")[3]!;
-    await playStack3.trigger("dragover", { dataTransfer: dt2 });
-    const twoOfDiamonds = playStack3.find(
+    const twoOfDiamonds = playStack3.element.querySelector(
       'button[aria-label="Two of Diamonds"]',
-    );
-    expect(playStack3.classes()).not.toContain("drop-target");
-    expect(twoOfDiamonds.classes()).toContain("drop-target");
+    ) as HTMLButtonElement;
+    const stack3Target = centerOf(twoOfDiamonds);
+    firePointer("pointermove", document.body, stack3Target.x, stack3Target.y);
 
-    await playStack3.trigger("drop", { dataTransfer: dt2 });
-    await finalAceBtn.trigger("dragend");
+    await vi.waitFor(() => {
+      expect(twoOfDiamonds.classList.contains("drop-target")).toBe(true);
+    });
+
+    firePointer("pointerup", document.body, stack3Target.x, stack3Target.y);
 
     await vi.waitFor(() => {
       expect(finalStore.stacks.S).toHaveLength(0);
@@ -114,8 +180,19 @@ describe("Klondike native drag and drop (seed 999)", () => {
     wrapper.unmount();
   });
 
-  it("rejects invalid drops and clears selection on dragend", async () => {
-    const wrapper = await mountSuspended(BoardHarness);
+  it("rejects invalid drops and clears selection when the drag ends", async () => {
+    const wrapper = await mountSuspended(BoardHarness, {
+      attachTo: document.body,
+    });
+    // Extra scroll room below the board: without it the document is barely
+    // taller than the viewport and the board cannot be positioned away from
+    // the controller's edge auto-scroll band.
+    const spacer = document.createElement("div");
+    spacer.className = "test-scroll-spacer";
+    spacer.style.height = "1200px";
+    document.body.append(spacer);
+    // Center the board so drop points stay outside the auto-scroll band.
+    wrapper.element.scrollIntoView({ block: "center" });
     const playStore = useKlondikePlayStore();
     const gameStore = useKlondikeGameStore();
 
@@ -127,20 +204,30 @@ describe("Klondike native drag and drop (seed 999)", () => {
       return btn;
     });
 
-    const dt = createDataTransfer();
-    await playAceBtn.trigger("dragstart", { dataTransfer: dt });
+    const aceEl = playAceBtn.element as HTMLButtonElement;
+    const aceRect = aceEl.getBoundingClientRect();
+    firePointer("pointerdown", aceEl, aceRect.left + 10, aceRect.top + 10);
+    firePointer(
+      "pointermove",
+      document.body,
+      aceRect.left + 40,
+      aceRect.top + 40,
+    );
     expect(gameStore.selectedCard?.card).toBe("AS");
 
     // Play stack 0 has 9♦ — invalid target for A♠
     const playStack0 = wrapper.findAll("#play .klondike-play-grid > div")[0]!;
-    await playStack0.trigger("dragover", { dataTransfer: dt });
-    expect(playStack0.classes()).not.toContain("drop-target");
+    const stack0Target = centerOf(playStack0.element);
+    firePointer("pointermove", document.body, stack0Target.x, stack0Target.y);
+    await nextTick();
+    expect(playStack0.element.querySelector(".drop-target")).toBeNull();
 
-    await playStack0.trigger("drop", { dataTransfer: dt });
-    expect(playStore.stacks[0]?.map((c) => c.card)).toEqual(["9D"]);
+    firePointer("pointerup", document.body, stack0Target.x, stack0Target.y);
 
-    await playAceBtn.trigger("dragend");
-    expect(gameStore.selectedCard).toBeNull();
+    await vi.waitFor(() => {
+      expect(playStore.stacks[0]?.map((c) => c.card)).toEqual(["9D"]);
+      expect(gameStore.selectedCard).toBeNull();
+    });
 
     wrapper.unmount();
   });

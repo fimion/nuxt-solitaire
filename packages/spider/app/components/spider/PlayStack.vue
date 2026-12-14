@@ -2,7 +2,7 @@
 import { computed } from "vue";
 import { EmptyCard } from "#layers/core/app/utils/card";
 import { ClearSelectionAction } from "#layers/core/app/utils/actions";
-import { startCardDrag } from "#layers/core/app/utils/dnd";
+import { startPointerDrag } from "#layers/core/app/utils/dnd";
 import { useDropTarget } from "#layers/core/app/composables/useDropTarget";
 import { isValidSpiderRun, type SpiderCard } from "../../utils/deck";
 import { SpiderPlayStackAction } from "../../utils/actions";
@@ -85,7 +85,7 @@ function getDropAction() {
   );
 }
 
-const { isDropTarget, onDragOver, onDragLeave, onDrop } = useDropTarget({
+const { isDropTarget, dropZoneRef } = useDropTarget({
   canDrop: () =>
     Boolean(
       currentSelection.value && getDropAction().validate(currentSelection.value),
@@ -93,28 +93,22 @@ const { isDropTarget, onDragOver, onDragLeave, onDrop } = useDropTarget({
   onDrop: () => gameStore.moveCards(getDropAction()),
 });
 
-function dragStartHandler(event: DragEvent, card: SpiderCard) {
+function pointerDownHandler(event: PointerEvent, card: SpiderCard) {
   const candidate = getCandidateRun(card);
   if (!candidate) {
-    event.preventDefault();
     return;
   }
-  gameStore.selectCards(new SpiderPlaySelection(props.stack, candidate));
-  startCardDrag(event, card.uid, candidate.length);
-}
-
-function dragEndHandler() {
-  gameStore.selectCards(null);
+  startPointerDrag(event, {
+    stackSize: candidate.length,
+    onStart: () =>
+      gameStore.selectCards(new SpiderPlaySelection(props.stack, candidate)),
+    onEnd: () => gameStore.selectCards(null),
+  });
 }
 </script>
 
 <template>
-  <div
-    :data-spider-column="props.stack"
-    @dragover="onDragOver"
-    @dragleave="onDragLeave"
-    @drop="onDrop"
-  >
+  <div :data-spider-column="props.stack" :ref="dropZoneRef">
     <CardHolder
       v-if="cards.length === 0"
       :class="{ 'drop-target': isDropTarget }"
@@ -135,8 +129,7 @@ function dragEndHandler() {
         :disabled="cardDisabled(card)"
         :draggable="isDraggable(card)"
         @click="clickHandler(card)"
-        @dragstart="dragStartHandler($event, card)"
-        @dragend="dragEndHandler"
+        @pointerdown="pointerDownHandler($event, card)"
       />
     </VerticalSpread>
   </div>
