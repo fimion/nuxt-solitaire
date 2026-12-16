@@ -23,7 +23,12 @@ const { isSelected: checkIsSelected, currentSelection } =
 
 const flop = computed(() => flopStore.flop);
 const topCard = computed(() => flopStore.topCard);
-const isNotEmpty = computed(() => !topCard.value.isEmpty);
+const visibleCards = computed<Card[]>(() => {
+  if (flop.value.length > 0) {
+    return flop.value;
+  }
+  return topCard.value.isEmpty ? [] : [topCard.value as Card];
+});
 
 function moveCards(action: BaseAction) {
   gameStore.moveCards(action);
@@ -77,21 +82,9 @@ function pointerDownHandler(event: PointerEvent, card: Card) {
 </script>
 
 <template>
-  <CardStack v-if="flop.length === 0" class="card-stack">
+  <div class="card-flop">
     <PlayingCard
-      v-if="isNotEmpty && !topCard.isEmpty"
-      :key="topCard.card"
-      :card="topCard"
-      :is-selected="isSelected(topCard)"
-      draggable
-      @dblclick="dblClickHandler(topCard)"
-      @click="clickHandler(topCard)"
-      @pointerdown="pointerDownHandler($event, topCard)"
-    />
-  </CardStack>
-  <div v-else class="card-flop">
-    <PlayingCard
-      v-for="card in flop"
+      v-for="card in visibleCards"
       :key="card.card"
       :disabled="!isTopCard(card)"
       :draggable="isTopCard(card)"
@@ -105,11 +98,6 @@ function pointerDownHandler(event: PointerEvent, card: Card) {
 </template>
 
 <style scoped>
-.card-stack {
-  grid-column: 1 / span 3;
-  grid-row-start: 1;
-}
-
 .card-flop {
   display: grid;
   grid-template-columns: repeat(6, 1fr) var(--grid-gap);

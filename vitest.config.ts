@@ -3,13 +3,14 @@ import { defineVitestProject } from "@nuxt/test-utils/config";
 import { playwright } from "@vitest/browser-playwright";
 
 /**
- * Pointer drag-and-drop specs need real layout (the drag controller hit-tests
- * `document.elementFromPoint`) and real pointer events, so they run in
- * browser mode via Playwright. Everything else stays on happy-dom.
+ * Specs that need real layout (pointer DnD hit-testing via
+ * `document.elementFromPoint`, responsive CSS grid geometry) run in browser
+ * mode via Playwright. Everything else stays on happy-dom.
  */
 const browserSpecs = [
   "packages/core/app/composables/useDropTarget.spec.ts",
   "packages/klondike/app/components/klondike/dnd.spec.ts",
+  "packages/klondike/app/components/klondike/FlopArea.spec.ts",
   "packages/spider/app/components/spider/dnd.spec.ts",
 ];
 
