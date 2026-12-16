@@ -59,6 +59,7 @@ const DISPLAY_PATTERNS: Partial<Record<CardRank, SymbolPos[]>> = {
 interface Props {
   card: Card | EmptyCard;
   isSelected: boolean;
+  /** Enables pointer dragging (grab cursor + touch handling). Does not set the HTML draggable attribute. */
   draggable?: boolean;
 }
 
@@ -95,8 +96,12 @@ const color = computed<"red" | "black">(() =>
   <button
     class="card"
     v-bind="$attrs"
-    :draggable="props.draggable && faceUp"
-    :class="{ 'face-up': faceUp, 'face-down': !faceUp, selected: isSelected }"
+    :class="{
+      'face-up': faceUp,
+      'face-down': !faceUp,
+      selected: isSelected,
+      draggable: props.draggable && faceUp,
+    }"
     :aria-label="faceUp ? readableName : 'Face down card'"
   >
     <BaseSvg>
@@ -191,11 +196,17 @@ const color = computed<"red" | "black">(() =>
     border-color 0.2s ease;
 }
 
-.card[draggable="true"] {
+.card.draggable {
   cursor: grab;
+  /* Pointer drags must survive touch gestures: without this the browser
+     claims the pointer for page scrolling and cancels the drag. */
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
-.card[draggable="true"]:active {
+.card.draggable:active {
   cursor: grabbing;
 }
 

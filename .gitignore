@@ -9,6 +9,7 @@ dist
 .nuxtrc
 .nitro
 .cache
+.vitest
 .netlify
 
 # local env files

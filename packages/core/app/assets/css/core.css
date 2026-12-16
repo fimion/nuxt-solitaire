@@ -83,3 +83,10 @@ body {
   outline-offset: 2px;
   border-radius: var(--card-border-radius);
 }
+
+/* Grabbing cursor while a pointer drag is in flight (the drag controller
+   toggles this class on the root element). */
+.dnd-dragging,
+.dnd-dragging * {
+  cursor: grabbing !important;
+}

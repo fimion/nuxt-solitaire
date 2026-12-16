@@ -6,7 +6,7 @@ import {
   ClearSelectionAction,
   type BaseAction,
 } from "#layers/core/app/utils/actions";
-import { startCardDrag } from "#layers/core/app/utils/dnd";
+import { startPointerDrag } from "#layers/core/app/utils/dnd";
 import type { BaseSelection } from "#layers/core/app/utils/selections";
 import { useKlondikeFlopStore } from "../../stores/flop";
 import { useKlondikeFinalStore } from "../../stores/final";
@@ -23,7 +23,12 @@ const { isSelected: checkIsSelected, currentSelection } =
 
 const flop = computed(() => flopStore.flop);
 const topCard = computed(() => flopStore.topCard);
-const isNotEmpty = computed(() => !topCard.value.isEmpty);
+const visibleCards = computed<Card[]>(() => {
+  if (flop.value.length > 0) {
+    return flop.value;
+  }
+  return topCard.value.isEmpty ? [] : [topCard.value as Card];
+});
 
 function moveCards(action: BaseAction) {
   gameStore.moveCards(action);
@@ -64,37 +69,22 @@ function isSelected(card: Card) {
   return checkIsSelected(card);
 }
 
-function dragStartHandler(event: DragEvent, card: Card) {
+function pointerDownHandler(event: PointerEvent, card: Card) {
   if (!isTopCard(card)) {
-    event.preventDefault();
     return;
   }
-  selectCards(new KlondikeFlopSelection(card));
-  startCardDrag(event, card.card);
-}
-
-function dragEndHandler() {
-  gameStore.selectCards(null);
+  startPointerDrag(event, {
+    stackSize: 1,
+    onStart: () => selectCards(new KlondikeFlopSelection(card)),
+    onEnd: () => gameStore.selectCards(null),
+  });
 }
 </script>
 
 <template>
-  <CardStack v-if="flop.length === 0" class="card-stack">
+  <div class="card-flop">
     <PlayingCard
-      v-if="isNotEmpty && !topCard.isEmpty"
-      :key="topCard.card"
-      :card="topCard"
-      :is-selected="isSelected(topCard)"
-      draggable
-      @dblclick="dblClickHandler(topCard)"
-      @click="clickHandler(topCard)"
-      @dragstart="dragStartHandler($event, topCard)"
-      @dragend="dragEndHandler"
-    />
-  </CardStack>
-  <div v-else class="card-flop">
-    <PlayingCard
-      v-for="card in flop"
+      v-for="card in visibleCards"
       :key="card.card"
       :disabled="!isTopCard(card)"
       :draggable="isTopCard(card)"
@@ -102,18 +92,12 @@ function dragEndHandler() {
       :is-selected="isSelected(card)"
       @dblclick="dblClickHandler(card)"
       @click="clickHandler(card)"
-      @dragstart="dragStartHandler($event, card)"
-      @dragend="dragEndHandler"
+      @pointerdown="pointerDownHandler($event, card)"
     />
   </div>
 </template>
 
 <style scoped>
-.card-stack {
-  grid-column: 1 / span 3;
-  grid-row-start: 1;
-}
-
 .card-flop {
   display: grid;
   grid-template-columns: repeat(6, 1fr) var(--grid-gap);

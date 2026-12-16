@@ -2,7 +2,7 @@
 import { computed } from "vue";
 import type { Card } from "#layers/core/app/utils/card";
 import type { CardSuit } from "#layers/core/app/utils/constants";
-import { startCardDrag } from "#layers/core/app/utils/dnd";
+import { startPointerDrag } from "#layers/core/app/utils/dnd";
 import { useDropTarget } from "#layers/core/app/composables/useDropTarget";
 import { useKlondikeFinalStore } from "../../stores/final";
 import { useKlondikeGameStore } from "../../stores/game";
@@ -38,7 +38,7 @@ function getDropAction() {
   return new KlondikeFinalStackAction(props.suit, topCard.value);
 }
 
-const { isDropTarget, onDragOver, onDragLeave, onDrop } = useDropTarget({
+const { isDropTarget, dropZoneRef } = useDropTarget({
   canDrop: () =>
     Boolean(
       currentSelection.value && getDropAction().validate(currentSelection.value),
@@ -46,28 +46,22 @@ const { isDropTarget, onDragOver, onDragLeave, onDrop } = useDropTarget({
   onDrop: () => gameStore.moveCards(getDropAction()),
 });
 
-function dragStartHandler(event: DragEvent) {
+function pointerDownHandler(event: PointerEvent) {
   if (deckEmpty.value || topCard.value.isEmpty) {
-    event.preventDefault();
     return;
   }
   const card = topCard.value;
-  gameStore.selectCards(new KlondikeFinalSelection(props.suit, card));
-  startCardDrag(event, card.card);
-}
-
-function dragEndHandler() {
-  gameStore.selectCards(null);
+  startPointerDrag(event, {
+    stackSize: 1,
+    onStart: () =>
+      gameStore.selectCards(new KlondikeFinalSelection(props.suit, card)),
+    onEnd: () => gameStore.selectCards(null),
+  });
 }
 </script>
 
 <template>
-  <CardStack
-    :class="{ 'drop-target': isDropTarget }"
-    @dragover="onDragOver"
-    @dragleave="onDragLeave"
-    @drop="onDrop"
-  >
+  <CardStack :class="{ 'drop-target': isDropTarget }" :ref="dropZoneRef">
     <CardHolder v-if="deckEmpty" @click="handleClick">
       <BaseSvg>
         <use
@@ -86,8 +80,7 @@ function dragEndHandler() {
       :is-selected="isSelected(topCard)"
       draggable
       @click="handleClick"
-      @dragstart="dragStartHandler"
-      @dragend="dragEndHandler"
+      @pointerdown="pointerDownHandler"
     />
   </CardStack>
 </template>
